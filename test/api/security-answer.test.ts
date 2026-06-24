@@ -8,6 +8,7 @@ import assert from 'node:assert/strict'
 import request from 'supertest'
 import type { Express } from 'express'
 import { createTestApp } from './helpers/setup'
+import { SecurityAnswerModel } from '../../models/securityAnswer'
 import * as security from '../../lib/insecurity'
 
 let app: Express
@@ -27,7 +28,7 @@ void describe('/api/SecurityAnswers', () => {
     assert.equal(res.status, 401)
   })
 
-  void it('POST new security answer for existing user fails from unique constraint', async () => {
+  void it('POST new security answer is forbidden via public API even when authenticated', async () => {
     const res = await request(app)
       .post('/api/SecurityAnswers')
       .set(authHeader)
@@ -37,9 +38,7 @@ void describe('/api/SecurityAnswers', () => {
         answer: 'Horst'
       })
 
-    assert.equal(res.status, 400)
-    assert.ok(res.headers['content-type']?.includes('application/json'))
-    assert.equal(res.body.message, 'Validation error')
+    assert.equal(res.status, 401)
   })
 })
 
@@ -52,31 +51,37 @@ void describe('/api/SecurityAnswers/:id', () => {
     assert.equal(res.status, 401)
   })
 
-  void it('POST security answer for a newly registered user', async () => {
+  void it('stores the security answer during user registration', async () => {
     const userRes = await request(app)
       .post('/api/Users')
       .set({ 'content-type': 'application/json' })
       .send({
         email: 'new.user@te.st',
-        password: '12345'
+        password: '12345',
+        securityQuestion: {
+          id: 1,
+          question: 'Your eldest siblings middle name?'
+        },
+        securityAnswer: 'Horst'
       })
 
     assert.equal(userRes.status, 201)
 
-    const res = await request(app)
-      .post('/api/SecurityAnswers')
-      .set(authHeader)
-      .send({
-        UserId: userRes.body.id,
-        SecurityQuestionId: 1,
-        answer: 'Horst'
-      })
+    let securityAnswer: SecurityAnswerModel | null = null
+    for (let i = 0; i < 10; i++) {
+      securityAnswer = await SecurityAnswerModel.findOne({ where: { UserId: userRes.body.data.id } })
+      if (securityAnswer) {
+        break
+      }
+      await new Promise(resolve => setTimeout(resolve, 50))
+    }
 
-    assert.equal(res.status, 201)
-    assert.ok(res.headers['content-type']?.includes('application/json'))
-    assert.equal(typeof res.body.data.id, 'number')
-    assert.equal(typeof res.body.data.createdAt, 'string')
-    assert.equal(typeof res.body.data.updatedAt, 'string')
+    assert.ok(securityAnswer)
+    if (securityAnswer == null) {
+      throw new Error('Security answer was not created during registration')
+    }
+    assert.equal(securityAnswer.SecurityQuestionId, 1)
+    assert.notEqual(securityAnswer.answer, 'Horst')
   })
 
   void it('PUT update existing security answer is forbidden via public API even when authenticated', async () => {

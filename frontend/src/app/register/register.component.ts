@@ -3,7 +3,6 @@
  * SPDX-License-Identifier: MIT
  */
 
-import { SecurityAnswerService } from '../Services/security-answer.service'
 import { UserService } from '../Services/user.service'
 import { type AbstractControl, UntypedFormControl, Validators, FormsModule, ReactiveFormsModule } from '@angular/forms'
 import { Component, NgZone, type OnInit, inject } from '@angular/core'
@@ -40,7 +39,6 @@ library.add(faUserPlus, faExclamationCircle)
 export class RegisterComponent implements OnInit {
   private readonly securityQuestionService = inject(SecurityQuestionService)
   private readonly userService = inject(UserService)
-  private readonly securityAnswerService = inject(SecurityAnswerService)
   private readonly router = inject(Router)
   private readonly translateService = inject(TranslateService)
   private readonly snackBar = inject(MatSnackBar)
@@ -75,15 +73,9 @@ export class RegisterComponent implements OnInit {
     }
 
     this.userService.save(user).subscribe({
-      next: (response: any) => {
-        this.securityAnswerService.save({
-          UserId: response.id,
-          answer: this.securityAnswerControl.value,
-          SecurityQuestionId: this.securityQuestionControl.value
-        }).subscribe(() => {
-          this.ngZone.run(async () => await this.router.navigate(['/login']))
-          this.snackBarHelperService.open('CONFIRM_REGISTER')
-        })
+      next: () => {
+        this.ngZone.run(async () => await this.router.navigate(['/login']))
+        this.snackBarHelperService.open('CONFIRM_REGISTER')
       },
       error: (err) => {
         console.log(err)
