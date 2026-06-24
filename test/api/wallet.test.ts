@@ -59,6 +59,21 @@ void describe('/api/Wallets', () => {
     assert.equal(balanceRes.body.data, 210)
   })
 
+  void it('PUT charge wallet above the allowed limit is rejected', async () => {
+    const res = await request(app)
+      .put('/rest/wallet/balance')
+      .set(authHeader)
+      .send({ balance: 1001, paymentId: 2 })
+    assert.equal(res.status, 400)
+    assert.equal(res.body.message, 'Amount must be between 10 and 1000.')
+
+    const balanceRes = await request(app)
+      .get('/rest/wallet/balance')
+      .set(authHeader)
+    assert.equal(balanceRes.status, 200)
+    assert.equal(balanceRes.body.data, 210)
+  })
+
   void it('PUT charge wallet from foreign credit card is forbidden', async () => {
     const res = await request(app)
       .put('/rest/wallet/balance')
