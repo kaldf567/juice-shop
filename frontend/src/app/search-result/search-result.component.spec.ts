@@ -215,15 +215,16 @@ describe('SearchResultComponent', () => {
         expect(component.dataSource.filter).toEqual('product search')
     })
 
-    it('should pass the search query as trusted HTML', () => {
+    it('should store the search query as plain text', () => {
         activatedRoute.setQueryParameter('<script>scripttag</script>')
         component.filterTable()
-        expect(sanitizer.bypassSecurityTrustHtml).toHaveBeenCalledWith('<script>scripttag</script>')
+        expect(component.searchValue).toBe('<script>scripttag</script>')
+        expect(sanitizer.bypassSecurityTrustHtml).not.toHaveBeenCalled()
     })
 
     describe('template rendering', () => {
         it('should render the all-products heading when no search value is set', () => {
-            component.searchValue = undefined as any
+            component.searchValue = undefined
             component.emptyState = false
             fixture.detectChanges()
             const heading = (fixture.nativeElement as HTMLElement).querySelector('.heading')
@@ -231,11 +232,13 @@ describe('SearchResultComponent', () => {
             expect((fixture.nativeElement as HTMLElement).querySelector('#searchValue')).toBeNull()
         })
 
-        it('should render the search results heading with the current search value', () => {
-            component.searchValue = 'apple' as any
+        it('should render the search results heading with the current search value as text', () => {
+            component.searchValue = '<img src=x onerror=alert(1)>'
             fixture.detectChanges()
             const searchValueEl = (fixture.nativeElement as HTMLElement).querySelector('#searchValue')
             expect(searchValueEl).toBeTruthy()
+            expect(searchValueEl?.textContent).toBe('<img src=x onerror=alert(1)>')
+            expect(searchValueEl?.querySelector('img')).toBeNull()
         })
 
         it('should render the empty state card with no-result image and texts when emptyState is true', () => {
